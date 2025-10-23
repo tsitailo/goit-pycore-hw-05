@@ -1,10 +1,32 @@
-"""
-Модуль з функціями-обробниками команд.
-"""
-
-from assistant_bot.contacts import ContactBook
+from functools import wraps
 
 
+def input_error(func):
+    """
+    Декоратор для обробки помилок введення користувача.
+
+    Обробляє винятки:
+    - ValueError: Неправильні значення аргументів
+    - KeyError: Контакт не знайдено
+    - IndexError: Недостатньо аргументів
+    """
+    @wraps(func)
+    def inner(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ValueError:
+            return "Give me name and phone please."
+        except KeyError:
+            return "Contact not found."
+        except IndexError:
+            return "Enter the argument for the command"
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    return inner
+
+
+@input_error
 def add_contact(args, contact_book):
     """
     Додає новий контакт до книги контактів.
@@ -15,15 +37,17 @@ def add_contact(args, contact_book):
 
     Returns:
         str: Повідомлення про результат операції
-    """
-    if len(args) != 2:
-        return "Error: Please provide name and phone number."
 
-    name, phone = args
+    Raises:
+        IndexError: Якщо недостатньо аргументів
+        ValueError: Якщо контакт вже існує
+    """
+    name, phone = args  # Викине IndexError якщо недостатньо аргументів
     contact_book.add(name, phone)
     return "Contact added."
 
 
+@input_error
 def change_contact(args, contact_book):
     """
     Змінює номер телефону для існуючого контакту.
@@ -34,18 +58,20 @@ def change_contact(args, contact_book):
 
     Returns:
         str: Повідомлення про результат операції
+
+    Raises:
+        IndexError: Якщо недостатньо аргументів
+        KeyError: Якщо контакт не знайдено
     """
-    if len(args) != 2:
-        return "Error: Please provide name and new phone number."
+    name, phone = args  # Викине IndexError якщо недостатньо аргументів
 
-    name, phone = args
+    if not contact_book.change(name, phone):
+        raise KeyError(name)  # Декоратор обробить
 
-    if contact_book.change(name, phone):
-        return "Contact updated."
-    else:
-        return f"Error: Contact '{name}' not found."
+    return "Contact updated."
 
 
+@input_error
 def show_phone(args, contact_book):
     """
     Виводить номер телефону для зазначеного контакту.
@@ -56,17 +82,18 @@ def show_phone(args, contact_book):
 
     Returns:
         str: Номер телефону або повідомлення про помилку
-    """
-    if len(args) != 1:
-        return "Error: Please provide contact name."
 
-    name = args[0]
+    Raises:
+        IndexError: Якщо не вказано ім'я
+        KeyError: Якщо контакт не знайдено
+    """
+    name = args[0]  # Викине IndexError якщо немає аргументів
     phone = contact_book.get_phone(name)
 
-    if phone:
-        return phone
-    else:
-        return f"Error: Contact '{name}' not found."
+    if phone is None:
+        raise KeyError(name)  # Декоратор обробить
+
+    return phone
 
 
 def show_all(contact_book):

@@ -2,6 +2,7 @@
 Модуль для роботи зі словником контактів.
 """
 
+
 class ContactBook:
     """
     Клас для зберігання та управління контактами.
@@ -18,7 +19,13 @@ class ContactBook:
         Args:
             name (str): Ім'я контакту
             phone (str): Номер телефону
+
+        Raises:
+            ValueError: Якщо контакт вже існує
         """
+        if name in self.contacts:
+            raise ValueError(f"Contact '{name}' already exists. Use 'change' to update.")
+
         self.contacts[name] = phone
 
     def change(self, name, phone):
@@ -65,4 +72,4 @@ class ContactBook:
         Returns:
             bool: True якщо порожня, False якщо ні
         """
-        return len(self.contacts) == 0
+        return not self.contacts

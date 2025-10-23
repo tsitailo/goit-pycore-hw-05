@@ -3,7 +3,6 @@
 """
 
 from unittest.mock import patch
-
 from assistant_bot.main import main
 
 
@@ -52,6 +51,26 @@ class TestMain:
 
         print_calls = [str(call) for call in mock_print.call_args_list]
         assert any("Contact added." in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_add_command_no_args(self, mock_print, mock_input):
+        """Тест команди add без аргументів."""
+        mock_input.side_effect = ["add", "exit"]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        assert any("Give me name and phone please." in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_add_command_one_arg(self, mock_print, mock_input):
+        """Тест команди add з одним аргументом."""
+        mock_input.side_effect = ["add John", "exit"]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        assert any("Give me name and phone please." in str(call) for call in print_calls)
 
     @patch('builtins.input')
     @patch('builtins.print')
@@ -172,7 +191,8 @@ class TestMain:
         main()
 
         print_calls = [str(call) for call in mock_print.call_args_list]
-        assert any("Error: Contact 'John' not found." in str(call) for call in print_calls)
+        # Декоратор input_error повертає "Contact not found."
+        assert any("Contact not found." in str(call) for call in print_calls)
 
     @patch('builtins.input')
     @patch('builtins.print')
@@ -182,4 +202,172 @@ class TestMain:
         main()
 
         print_calls = [str(call) for call in mock_print.call_args_list]
-        assert any("Error: Contact 'John' not found." in str(call) for call in print_calls)
+        # Декоратор input_error повертає "Contact not found."
+        assert any("Contact not found." in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_phone_no_args(self, mock_print, mock_input):
+        """Тест команди phone без аргументів."""
+        mock_input.side_effect = ["phone", "exit"]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        assert any("Enter the argument for the command" in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_change_no_args(self, mock_print, mock_input):
+        """Тест команди change без аргументів."""
+        mock_input.side_effect = ["change", "exit"]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        assert any("Give me name and phone please." in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_add_existing_contact(self, mock_print, mock_input):
+        """Тест додавання існуючого контакту."""
+        mock_input.side_effect = [
+            "add John 1234567890",
+            "add John 9999999999",
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        assert any("Give me name and phone please." in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_workflow_from_task_example(self, mock_print, mock_input):
+        """Тест згідно з прикладом з завдання."""
+        mock_input.side_effect = [
+            "add",           # Enter the argument for the command (ValueError)
+            "add Bob",       # Enter the argument for the command (ValueError)
+            "add Jime 0501234356",  # Contact added.
+            "phone",         # Enter the argument for the command (IndexError)
+            "all",           # Jime: 0501234356
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        output = " ".join([str(call) for call in print_calls])
+
+        # Перевіряємо повідомлення про помилки
+        assert "Give me name and phone please." in output  # для "add" та "add Bob"
+        # Перевіряємо успішне додавання
+        assert "Contact added." in output
+        # Перевіряємо помилку для phone без аргументів
+        assert "Enter the argument for the command" in output
+        # Перевіряємо що контакт виведено
+        assert "Jime: 0501234356" in output
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_whitespace_handling(self, mock_print, mock_input):
+        """Тест обробки пробілів у командах."""
+        mock_input.side_effect = [
+            "  add  John  1234567890  ",
+            "  phone  John  ",
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        output = " ".join([str(call) for call in print_calls])
+
+        assert "Contact added." in output
+        assert "1234567890" in output
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_sequential_operations(self, mock_print, mock_input):
+        """Тест послідовних операцій з одним контактом."""
+        mock_input.side_effect = [
+            "add John 1111111111",
+            "phone John",           # 1111111111
+            "change John 2222222222",
+            "phone John",           # 2222222222
+            "all",                  # John: 2222222222
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        output = " ".join([str(call) for call in print_calls])
+
+        assert "Contact added." in output
+        assert "1111111111" in output
+        assert "Contact updated." in output
+        assert "2222222222" in output
+        assert "John: 2222222222" in output
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_special_characters_in_names(self, mock_print, mock_input):
+        """Тест спеціальних символів в іменах."""
+        mock_input.side_effect = [
+            "add John-Doe +380-50-123-45-67",
+            "phone John-Doe",
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        output = " ".join([str(call) for call in print_calls])
+
+        assert "Contact added." in output
+        assert "+380-50-123-45-67" in output
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_unicode_names(self, mock_print, mock_input):
+        """Тест українських імен."""
+        mock_input.side_effect = [
+            "add Іван +380501234567",
+            "phone Іван",
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        output = " ".join([str(call) for call in print_calls])
+
+        assert "Contact added." in output
+        assert "+380501234567" in output
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_empty_input(self, mock_print, mock_input):
+        """Тест порожнього вводу."""
+        mock_input.side_effect = ["", "   ", "exit"]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        # Порожній ввід обробляється як невалідна команда
+        assert any("Invalid command." in str(call) for call in print_calls)
+
+    @patch('builtins.input')
+    @patch('builtins.print')
+    def test_main_all_error_messages(self, mock_print, mock_input):
+        """Тест всіх типів повідомлень про помилки."""
+        mock_input.side_effect = [
+            "add",                    # ValueError -> "Give me name and phone please."
+            "change",                 # ValueError -> "Give me name and phone please."
+            "phone",                  # IndexError -> "Enter the argument for the command"
+            "phone NonExistent",      # KeyError -> "Contact not found."
+            "invalid_command",        # Invalid command
+            "exit"
+        ]
+        main()
+
+        print_calls = [str(call) for call in mock_print.call_args_list]
+        output = " ".join([str(call) for call in print_calls])
+
+        assert "Give me name and phone please." in output
+        assert "Enter the argument for the command" in output
+        assert "Contact not found." in output
+        assert "Invalid command." in output
